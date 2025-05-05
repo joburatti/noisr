@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:noisr/equalizer.dart';
 
 void main() {
   runApp(const App());
@@ -27,6 +28,7 @@ class HomePage extends StatefulWidget {
 class _MyHomePageState extends State<HomePage> {
   bool _playing = false;
   double _volume = 1.0;
+  final List<EqualizerBand> _bands = initBands();
 
   void _togglePlaying() {
     setState(() {
@@ -40,6 +42,24 @@ class _MyHomePageState extends State<HomePage> {
     });
   }
 
+  void _onBandUpdated(int index, double newValue) {
+    setState(() {
+      _bands[index].value = newValue;
+    });
+  }
+
+  static List<EqualizerBand> initBands() {
+    return [
+      60,
+      150,
+      400,
+      1_000,
+      2_500,
+      6_500,
+      16_000,
+    ].map((f) => EqualizerBand(f, 1.0)).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -50,9 +70,27 @@ class _MyHomePageState extends State<HomePage> {
             FloatingActionButton(
               shape: CircleBorder(),
               onPressed: _togglePlaying,
-              child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              child: Icon(
+                _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              ),
             ),
-            Slider(value: _volume, onChanged: _setVolume)
+            Row(
+              children: [
+                SizedBox(width: 55, child: Text("Volume:")),
+                Expanded(child: Slider(value: _volume, onChanged: _setVolume)),
+              ],
+            ),
+            Row(
+              children: [
+                SizedBox(width: 55, child: Text("EQ:")),
+                Expanded(
+                  child: Equalizer(
+                    bands: _bands,
+                    onBandUpdated: _onBandUpdated,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
