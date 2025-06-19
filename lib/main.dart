@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:noisr/equalizer.dart';
+import 'package:flutter_pcm/flutter_pcm.dart';
+import 'package:provider/provider.dart';
 
 void main() {
-  runApp(const App());
+  runApp(ChangeNotifierProvider(create: (_) => AppState(), child: App()));
 }
 
 class App extends StatelessWidget {
@@ -10,37 +14,65 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+
     return MaterialApp(
       title: 'noisr',
       theme: ThemeData.dark(),
-      home: const HomePage(),
+      home:
+          state.initialized()
+              ? const HomePage()
+              : const Center(child: CircularProgressIndicator()),
     );
   }
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class AppState extends ChangeNotifier {
+  AudioFormat? audioFormat;
+  double volume = 1;
+  bool _playing = false;
 
-  @override
-  State<HomePage> createState() => _MyHomePageState();
+  AppState() {
+    FlutterPcm.setup(_sampleCallback, volumeCallback: setVolume).then((
+      result,
+    ) async {
+      audioFormat = result;
+      volume = await FlutterPcm.getVolume();
+      notifyListeners();
+    });
+  }
+
+  bool initialized() {
+    return audioFormat != null;
+  }
+
+  Uint8List _sampleCallback(int maxSamples) {
+    // Assume 2 channels and float32 format
+    final r = Random();
+    final samples = List<double>.generate(
+      2 * maxSamples,
+      (i) => r.nextDouble(),
+    );
+    return Float32List.fromList(samples).buffer.asUint8List();
+  }
+
+  void togglePlaying() {
+    _playing = !_playing;
+    FlutterPcm.setPlaying(_playing);
+    notifyListeners();
+  }
+
+  void setVolume(double volume) {
+    this.volume = volume;
+    FlutterPcm.setVolume(volume);
+    notifyListeners();
+  }
 }
 
-class _MyHomePageState extends State<HomePage> {
-  bool _playing = false;
-  double _volume = 1.0;
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+  /*
   final List<EqualizerBand> _bands = initBands();
-
-  void _togglePlaying() {
-    setState(() {
-      _playing = !_playing;
-    });
-  }
-
-  void _setVolume(double newVolume) {
-    setState(() {
-      _volume = newVolume;
-    });
-  }
 
   void _onBandUpdated(int index, double newValue) {
     setState(() {
@@ -59,9 +91,11 @@ class _MyHomePageState extends State<HomePage> {
       16_000,
     ].map((f) => EqualizerBand(f, 1.0)).toList();
   }
-
+*/
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+
     return Scaffold(
       body: Center(
         child: Column(
@@ -69,18 +103,23 @@ class _MyHomePageState extends State<HomePage> {
           children: <Widget>[
             FloatingActionButton(
               shape: CircleBorder(),
-              onPressed: _togglePlaying,
+              onPressed: state.togglePlaying,
               child: Icon(
-                _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                state._playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               ),
             ),
             Row(
               children: [
                 SizedBox(width: 55, child: Text("Volume:")),
-                Expanded(child: Slider(value: _volume, onChanged: _setVolume)),
+                Expanded(
+                  child: Slider(
+                    value: state.volume,
+                    onChanged: state.setVolume,
+                  ),
+                ),
               ],
             ),
-            Row(
+            /*            Row(
               children: [
                 SizedBox(width: 55, child: Text("EQ:")),
                 Expanded(
@@ -90,7 +129,7 @@ class _MyHomePageState extends State<HomePage> {
                   ),
                 ),
               ],
-            ),
+            ),*/
           ],
         ),
       ),
