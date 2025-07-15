@@ -1,8 +1,8 @@
 import 'dart:typed_data';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_pcm/flutter_pcm.dart';
+import 'package:noisr/generator.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -28,8 +28,11 @@ class App extends StatelessWidget {
 }
 
 class AppState extends ChangeNotifier {
+  Generator? _generator;
+
   AudioFormat? audioFormat;
   double volume = 1;
+  double beta = 2;
   bool _playing = false;
 
   AppState() {
@@ -37,6 +40,13 @@ class AppState extends ChangeNotifier {
       result,
     ) async {
       audioFormat = result;
+      if (audioFormat != null) {
+        _generator = Generator(
+          audioFormat!.frequency,
+          audioFormat!.channels,
+          beta,
+        );
+      }
       volume = await FlutterPcm.getVolume();
       notifyListeners();
     });
@@ -47,17 +57,20 @@ class AppState extends ChangeNotifier {
   }
 
   Uint8List _sampleCallback(int maxSamples) {
-    // Assume 2 channels and float32 format
-    final r = Random();
-    final samples = List<double>.generate(
-      2 * maxSamples,
-      (i) => r.nextDouble(),
-    );
-    return Float32List.fromList(samples).buffer.asUint8List();
+    if (_generator != null) {
+      return _generator!.generate(maxSamples);
+    } else {
+      return Uint8List(maxSamples); // todo
+    }
   }
 
   void togglePlaying() {
     _playing = !_playing;
+
+    if (_playing && _generator != null) {
+      _generator!.resetBuffers();
+    }
+
     FlutterPcm.setPlaying(_playing);
     notifyListeners();
   }
@@ -65,6 +78,14 @@ class AppState extends ChangeNotifier {
   void setVolume(double volume) {
     this.volume = volume;
     FlutterPcm.setVolume(volume);
+    notifyListeners();
+  }
+
+  void setBeta(double b) {
+    if (_generator != null) {
+      _generator!.updateSpectrum(audioFormat!.frequency, b);
+    }
+    beta = b;
     notifyListeners();
   }
 }
@@ -115,6 +136,22 @@ class HomePage extends StatelessWidget {
                   child: Slider(
                     value: state.volume,
                     onChanged: state.setVolume,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                SizedBox(width: 55, child: Text("Noise color:")),
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: Slider(
+                      value: state.beta,
+                      onChanged: state.setBeta,
+                      min: 0,
+                      max: 3,
+                    ),
                   ),
                 ),
               ],
