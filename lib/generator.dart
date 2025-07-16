@@ -15,6 +15,7 @@ class Generator {
   static const twoPi = pi * 2;
 
   int _offset = 0;
+  bool _refillBuffers = true;
 
   final fft = FFT(length);
 
@@ -41,6 +42,8 @@ class Generator {
         return f < 20 ? 0.0 : 1.0 / pow(f, beta);
       }),
     );
+
+    _refillBuffers = true;
   }
 
   static Float64x2List _generateAngleNoise() {
@@ -52,11 +55,6 @@ class Generator {
     }
 
     return res;
-  }
-
-  void resetBuffers() {
-    _offset = 0;
-    _fill(_buffers);
   }
 
   void _fill(final List<Float64List> buffers) {
@@ -97,8 +95,12 @@ class Generator {
         _offset++;
 
         if (_offset >= length) {
-          _fill(_buffers);
           _offset = 0;
+        }
+
+        if (_refillBuffers) {
+          _fill(_buffers);
+          _refillBuffers = false;
         }
       }
 

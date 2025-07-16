@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_debouncer/flutter_debouncer.dart';
 import 'package:flutter_pcm/flutter_pcm.dart';
 import 'package:noisr/generator.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +36,8 @@ class AppState extends ChangeNotifier {
   double beta = 2;
   bool _playing = false;
 
+  final Throttler _throttler = Throttler();
+
   AppState() {
     FlutterPcm.setup(_sampleCallback, volumeCallback: setVolume).then((
       result,
@@ -67,10 +70,6 @@ class AppState extends ChangeNotifier {
   void togglePlaying() {
     _playing = !_playing;
 
-    if (_playing && _generator != null) {
-      _generator!.resetBuffers();
-    }
-
     FlutterPcm.setPlaying(_playing);
     notifyListeners();
   }
@@ -82,9 +81,14 @@ class AppState extends ChangeNotifier {
   }
 
   void setBeta(double b) {
-    if (_generator != null) {
-      _generator!.updateSpectrum(audioFormat!.frequency, b);
-    }
+    _throttler.throttle(
+      duration: Duration(milliseconds: 50),
+      onThrottle: () {
+        if (_generator != null) {
+          _generator!.updateSpectrum(audioFormat!.frequency, b);
+        }
+      },
+    );
     beta = b;
     notifyListeners();
   }
