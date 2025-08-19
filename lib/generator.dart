@@ -63,13 +63,11 @@ class Generator {
     for (final (index, input) in _complexBuffers.indexed) {
       final output = buffers[index];
 
-      fftInOut[0] = Float64x2(0, 0);
+      fftInOut[0] = Float64x2.zero();
       for (var i = 1; i <= halfLength; i++) {
-        final sp = _spectrum[i - 1];
-        final x = input[i - 1].x * sp;
-        final y = input[i - 1].y * sp;
-        fftInOut[i] = Float64x2(x, y);
-        fftInOut[length - i] = Float64x2(x, -y);
+        final val = input[i - 1].scale(_spectrum[i - 1]);
+        fftInOut[i] = val;
+        fftInOut[length - i] = val.withY(-val.y);
       }
 
       fft.inPlaceFft(fftInOut);
@@ -78,11 +76,12 @@ class Generator {
         peak = max(peak, a.x.abs());
       }
 
-      // Todo: Maybe limit the power of the signal to not reduce the volume differences between
-      // different noise colors
-      output[0] = fftInOut[0].x / peak;
+      // Aim for peaks around 0.3, which would correspond to roughly -10dB (many apps recommend
+      //-14LUFS, but loudness seems to not make as much sense for noise so this is a start)
+      final scale = 0.3 / peak;
+      output[0] = fftInOut[0].x * scale;
       for (int i = 1; i < length; i++) {
-        output[i] = fftInOut[length - i].x / peak;
+        output[i] = fftInOut[length - i].x * scale;
       }
     }
   }
