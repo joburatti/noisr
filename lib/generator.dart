@@ -86,10 +86,10 @@ class Generator {
     }
   }
 
-  Uint8List generate(final int maxSamples) {
+  Float32List generate(final int maxFrames) {
     final channels = _buffers.length;
 
-    final samples = List<double>.generate(channels * maxSamples, (i) {
+    final samples = List<double>.generate(channels * maxFrames, (i) {
       if (i % channels == 0) {
         _offset++;
 
@@ -106,6 +106,6 @@ class Generator {
       return _buffers[i % channels][_offset];
     });
 
-    return Float32List.fromList(samples).buffer.asUint8List();
+    return Float32List.fromList(samples);
   }
 }

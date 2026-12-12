@@ -59,11 +59,12 @@ class AppState extends ChangeNotifier {
     return audioFormat != null;
   }
 
-  Uint8List _sampleCallback(int maxSamples) {
+  Float32List _sampleCallback(int maxFrames) {
     if (_generator != null) {
-      return _generator!.generate(maxSamples);
+      return _generator!.generate(maxFrames);
     } else {
-      return Uint8List(maxSamples); // todo
+      // Plays nothing; the plugin asks again after a short delay
+      return Float32List(0);
     }
   }
 
