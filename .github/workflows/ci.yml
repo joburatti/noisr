@@ -15,11 +15,23 @@ env:
   FLUTTER_VERSION: 3.47.6
 
 jobs:
-  test:
+  linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-19 cmake ninja-build pkg-config libgtk-3-dev libpulse-dev
+          # Flutter builds with plain clang++, and flutter_pcm needs C++23,
+          # which the default clang 18 can't do with the installed libstdc++
+          mkdir -p "$RUNNER_TEMP/clang"
+          ln -s /usr/bin/clang-19 "$RUNNER_TEMP/clang/clang"
+          ln -s /usr/bin/clang++-19 "$RUNNER_TEMP/clang/clang++"
+          echo "$RUNNER_TEMP/clang" >> "$GITHUB_PATH"
 
       - uses: subosito/flutter-action@v2
         with:
@@ -33,6 +45,51 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      - name: Build
+        run: flutter build linux --release
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release
+
+  # One runner builds both: macOS runners are the slowest to start
+  darwin:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build macOS
+        run: flutter build macos --release
+
+      - name: Build iOS
+        run: flutter build ios --release --no-codesign
 
   windows:
     runs-on: windows-2025
