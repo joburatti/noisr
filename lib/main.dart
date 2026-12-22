@@ -1,13 +1,18 @@
-import 'dart:typed_data';
+import 'dart:async';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_debouncer/flutter_debouncer.dart';
 import 'package:flutter_pcm/flutter_pcm.dart';
-import 'package:noisr/generator.dart';
+import 'package:noisr/noise_handler.dart';
 import 'package:provider/provider.dart';
 
-void main() {
-  runApp(ChangeNotifierProvider(create: (_) => AppState(), child: App()));
+Future<void> main() async {
+  final player = await AudioService.init(
+    builder: NoiseHandler.new,
+    config: NoiseHandler.config,
+  );
+  runApp(ChangeNotifierProvider(create: (_) => AppState(player), child: App()));
 }
 
 class App extends StatelessWidget {
@@ -29,28 +34,22 @@ class App extends StatelessWidget {
 }
 
 class AppState extends ChangeNotifier {
-  Generator? _generator;
-
   AudioFormat? audioFormat;
-  double volume = 1;
-  double beta = 2;
-  bool _playing = false;
+  late double beta = _player.beta;
+
+  final NoiseHandler _player;
+  late final StreamSubscription<bool> _playingSubscription;
 
   final Throttler _throttler = Throttler();
 
-  AppState() {
-    FlutterPcm.setup(_sampleCallback, volumeCallback: setVolume).then((
-      result,
-    ) async {
-      audioFormat = result;
-      if (audioFormat != null) {
-        _generator = Generator(
-          audioFormat!.frequency,
-          audioFormat!.channels,
-          beta,
-        );
-      }
-      volume = await FlutterPcm.getVolume();
+  AppState(this._player) {
+    _playingSubscription = _player.playbackState
+        .map((state) => state.playing)
+        .distinct()
+        .listen((_) => notifyListeners());
+    _player.volume.addListener(notifyListeners);
+    _player.format.then((format) {
+      audioFormat = format;
       notifyListeners();
     });
   }
@@ -59,36 +58,25 @@ class AppState extends ChangeNotifier {
     return audioFormat != null;
   }
 
-  Float32List _sampleCallback(int maxFrames) {
-    if (_generator != null) {
-      return _generator!.generate(maxFrames);
-    } else {
-      // Plays nothing; the plugin asks again after a short delay
-      return Float32List(0);
-    }
-  }
+  bool get playing => _player.playing;
 
-  void togglePlaying() {
-    _playing = !_playing;
+  void togglePlaying() => playing ? _player.pause() : _player.play();
 
-    FlutterPcm.setPlaying(_playing);
-    notifyListeners();
-  }
+  double get volume => _player.volume.value;
 
-  void setVolume(double volume) {
-    this.volume = volume;
-    FlutterPcm.setVolume(volume);
-    notifyListeners();
+  void setVolume(double volume) => _player.setVolume(volume);
+
+  @override
+  void dispose() {
+    _playingSubscription.cancel();
+    _player.volume.removeListener(notifyListeners);
+    super.dispose();
   }
 
   void setBeta(double b) {
     _throttler.throttle(
       duration: Duration(milliseconds: 50),
-      onThrottle: () {
-        if (_generator != null) {
-          _generator!.updateSpectrum(audioFormat!.frequency, b);
-        }
-      },
+      onThrottle: () => _player.beta = b,
     );
     beta = b;
     notifyListeners();
@@ -131,7 +119,7 @@ class HomePage extends StatelessWidget {
               shape: CircleBorder(),
               onPressed: state.togglePlaying,
               child: Icon(
-                state._playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                state.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               ),
             ),
             Row(

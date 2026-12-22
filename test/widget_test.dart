@@ -1,32 +1,161 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:noisr/main.dart';
+import 'package:noisr/noise_handler.dart';
+
+const pcmChannel = MethodChannel('flutter_pcm');
+
+// Stands in for the flutter_pcm platform side, and returns the calls it gets
+List<MethodCall> mockPcm(WidgetTester tester, {bool failSetPlaying = false}) {
+  final calls = <MethodCall>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(pcmChannel, (
+    call,
+  ) async {
+    calls.add(call);
+    return switch (call.method) {
+      'setup' => {'frequency': 48000, 'channels': 2},
+      'getVolume' => 0.5,
+      'setPlaying' when failSetPlaying => throw PlatformException(
+        code: 'failed',
+      ),
+      _ => null,
+    };
+  });
+  return calls;
+}
+
+List<bool> setPlayingCalls(List<MethodCall> calls) => [
+  for (final call in calls)
+    if (call.method == 'setPlaying') call.arguments as bool,
+];
+
+// Starts the app, and returns its handler and the calls flutter_pcm gets
+Future<(NoiseHandler, List<MethodCall>)> startApp(
+  WidgetTester tester, {
+  bool failSetPlaying = false,
+}) async {
+  final calls = mockPcm(tester, failSetPlaying: failSetPlaying);
+  final player = NoiseHandler();
+
+  await tester.pumpWidget(
+    ChangeNotifierProvider(create: (_) => AppState(player), child: const App()),
+  );
+  expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+  // Setup fills the noise buffers off the fake async zone
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+  return (player, calls);
+}
+
+// flutter_pcm reporting that the system paused, resumed or interrupted
+// playback
+Future<void> systemCalls(
+  WidgetTester tester,
+  String method, [
+  Object? arguments,
+]) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    pcmChannel.name,
+    pcmChannel.codec.encodeMethodCall(MethodCall(method, arguments)),
+    (_) {},
+  );
+  await tester.pump();
+}
+
+Future<void> tapPlayButton(WidgetTester tester) async {
+  await tester.tap(find.byType(FloatingActionButton));
+  await tester.pump();
+}
 
 void main() {
   testWidgets('Shows the controls once audio is set up', (tester) async {
-    // Stand in for the flutter_pcm platform side
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('flutter_pcm'),
-      (call) async => switch (call.method) {
-        'setup' => {'frequency': 48000, 'channels': 2},
-        'getVolume' => 0.5,
-        _ => null,
-      },
-    );
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider(create: (_) => AppState(), child: const App()),
-    );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-
-    // Setup fills the noise buffers off the fake async zone
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
+    await startApp(tester);
 
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(find.byType(Slider), findsNWidgets(2));
+  });
+
+  testWidgets('Plays and pauses', (tester) async {
+    final (player, calls) = await startApp(tester);
+
+    await tapPlayButton(tester);
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    expect(
+      player.playbackState.value.processingState,
+      AudioProcessingState.ready,
+    );
+
+    await tapPlayButton(tester);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    final paused = player.playbackState.value;
+    expect(paused.processingState, AudioProcessingState.ready);
+    expect(paused.controls, [MediaControl.play, MediaControl.stop]);
+
+    expect(setPlayingCalls(calls), [true, false]);
+  });
+
+  testWidgets('Follows the system pausing and resuming', (tester) async {
+    final (player, calls) = await startApp(tester);
+    await tapPlayButton(tester);
+
+    await systemCalls(tester, 'onPlayingChanged', false);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    final paused = player.playbackState.value;
+    expect(paused.processingState, AudioProcessingState.ready);
+    expect(paused.controls, [MediaControl.play, MediaControl.stop]);
+
+    await systemCalls(tester, 'onPlayingChanged', true);
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+
+    // flutter_pcm resumed by itself
+    expect(setPlayingCalls(calls), [true]);
+  });
+
+  testWidgets('Shows a failed request as not playing', (tester) async {
+    final (player, _) = await startApp(tester, failSetPlaying: true);
+
+    await expectLater(player.play(), throwsA(isA<PlatformException>()));
+    await tester.pump();
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(player.playing, isFalse);
+  });
+
+  testWidgets('Sets up audio without the screen', (tester) async {
+    // As when a headset button starts the app: no widget is built
+    final calls = mockPcm(tester);
+    final player = NoiseHandler();
+    await tester.runAsync(() => player.format);
+
+    await player.play();
+    expect(calls.map((call) => call.method), [
+      'setup',
+      'getVolume',
+      'setPlaying',
+    ]);
+  });
+
+  testWidgets('Follows the media controls', (tester) async {
+    final (player, calls) = await startApp(tester);
+
+    // As audio_service calls them for the notification, the lock screen and
+    // headset buttons
+    await player.click();
+    await tester.pump();
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+
+    await player.stop();
+    await tester.pump();
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(
+      player.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+
+    expect(setPlayingCalls(calls), [true, false]);
   });
 }
