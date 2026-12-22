@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_debouncer/flutter_debouncer.dart';
 import 'package:flutter_pcm/flutter_pcm.dart';
@@ -8,10 +7,7 @@ import 'package:noisr/noise_handler.dart';
 import 'package:provider/provider.dart';
 
 Future<void> main() async {
-  final player = await AudioService.init(
-    builder: NoiseHandler.new,
-    config: NoiseHandler.config,
-  );
+  final player = await NoiseHandler.start();
   runApp(ChangeNotifierProvider(create: (_) => AppState(player), child: App()));
 }
 

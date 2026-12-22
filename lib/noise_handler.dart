@@ -6,7 +6,8 @@ import 'package:noisr/generator.dart';
 /// Plays and pauses the noise, and shows it to the system through
 /// audio_service: the media notification and foreground service that keep
 /// it playing in the background on Android, the Now Playing controls on iOS
-/// and macOS, and headset buttons.
+/// and macOS, the media controls on Linux (audio_service_mpris) and Windows
+/// (audio_service_win), and headset buttons and media keys.
 ///
 /// It sets up flutter_pcm itself, since the system can start the app without
 /// a screen to play (a headset button, a car), and then no widget is built.
@@ -29,8 +30,29 @@ class NoiseHandler extends BaseAudioHandler {
 
   static const config = AudioServiceConfig(
     androidNotificationChannelId: 'com.joburatti.noisr.channel.playback',
-    androidNotificationChannelName: 'Playback',
+    // Also the player's name in the media controls on Linux
+    androidNotificationChannelName: 'noisr',
   );
+
+  /// Creates the handler and connects it to the system's media controls.
+  ///
+  /// If that fails, as on Linux without a D-Bus session, the error is
+  /// reported and the noise plays without them.
+  static Future<NoiseHandler> start() async {
+    try {
+      return await AudioService.init(builder: NoiseHandler.new, config: config);
+    } catch (exception, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: exception,
+          stack: stack,
+          library: 'noisr',
+          context: ErrorDescription('while connecting to the media controls'),
+        ),
+      );
+      return NoiseHandler();
+    }
+  }
 
   /// The audio format, once flutter_pcm is set up.
   late final Future<AudioFormat> format;

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_service_platform_interface/audio_service_platform_interface.dart'
+    show AudioHandlerCallbacks, AudioServicePlatform, ConfigureRequest;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +74,16 @@ Future<void> systemCalls(
 Future<void> tapPlayButton(WidgetTester tester) async {
   await tester.tap(find.byType(FloatingActionButton));
   await tester.pump();
+}
+
+// Media controls that can't be reached, as on Linux without a D-Bus session
+class UnreachableControls extends AudioServicePlatform {
+  @override
+  void setHandlerCallbacks(AudioHandlerCallbacks callbacks) {}
+
+  @override
+  Future<void> configure(ConfigureRequest request) =>
+      throw StateError('No media controls');
 }
 
 void main() {
@@ -157,5 +171,24 @@ void main() {
     );
 
     expect(setPlayingCalls(calls), [true, false]);
+  });
+
+  testWidgets('Plays without the media controls', (tester) async {
+    final calls = mockPcm(tester);
+    // audio_service opens an artwork cache, which isn't needed here
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) => Completer<Object?>().future,
+    );
+    final platform = AudioServicePlatform.instance;
+    AudioServicePlatform.instance = UnreachableControls();
+    addTearDown(() => AudioServicePlatform.instance = platform);
+
+    final player = await NoiseHandler.start();
+    expect(tester.takeException(), isStateError);
+
+    await tester.runAsync(() => player.format);
+    await player.play();
+    expect(setPlayingCalls(calls), [true]);
   });
 }
