@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow publishes the packages built here
+  workflow_call:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -48,6 +50,35 @@ jobs:
 
       - name: Build
         run: flutter build linux --release
+
+      - name: Package
+        run: packaging/linux/build-deb.sh
+
+      - name: Install the package
+        run: sudo apt-get install -y --no-install-recommends ./build/linux/deb/*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noisr-linux-deb
+          path: build/linux/deb/*.deb
+          if-no-files-found: error
+
+      - name: Package as a Flatpak
+        run: |
+          sudo apt-get install -y --no-install-recommends flatpak librsvg2-common
+          packaging/linux/build-flatpak.sh
+
+      - name: Install the Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive ./build/linux/flatpak/*.flatpak
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noisr-linux-flatpak
+          path: build/linux/flatpak/*.flatpak
+          if-no-files-found: error
 
   android:
     runs-on: ubuntu-24.04

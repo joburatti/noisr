@@ -29,7 +29,9 @@ class NoiseHandler extends BaseAudioHandler {
   }
 
   static const config = AudioServiceConfig(
-    androidNotificationChannelId: 'com.joburatti.noisr.channel.playback',
+    // Also part of the player's D-Bus name on Linux, where Flatpak only allows
+    // names that start with the app ID
+    androidNotificationChannelId: 'io.github.joburatti.noisr.channel.playback',
     // Also the player's name in the media controls on Linux
     androidNotificationChannelName: 'noisr',
   );
