@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=noisr
+GenericName=Noise Generator
+Comment=Making premium quality noise
+Exec=noisr
+Icon=io.github.joburatti.noisr
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=noise;white;pink;brown;sleep;focus;
+StartupWMClass=io.github.joburatti.noisr
