@@ -8,6 +8,11 @@ on:
   pull_request:
   # The release workflow publishes the packages built here
   workflow_call:
+    secrets:
+      ANDROID_KEYSTORE:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -97,10 +102,51 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Pull requests don't get the key, and are signed with a debug key
+      - name: Set up the signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z $KEYSTORE || -z $PASSWORD ]]; then
+            if [[ $GITHUB_REF_TYPE == tag ]]; then
+              echo "::error::Releases need the Android signing key: see README.md"
+              exit 1
+            fi
+            echo "::warning::No Android signing key: signing with a debug key"
+            exit 0
+          fi
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/noisr.jks"
+          # Backslashes are escapes in a properties file
+          cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/noisr.jks
+          storePassword=${PASSWORD//\\/\\\\}
+          keyAlias=noisr
+          EOF
+
       - name: Build
         run: |
           flutter pub get --enforce-lockfile
           flutter build apk --release
+          flutter build appbundle --release
+
+      - name: Package
+        run: packaging/android/package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noisr-android-apk
+          path: build/android/*.apk
+          if-no-files-found: error
+
+      # For Google Play. The release workflow publishes the artifacts that are
+      # named noisr-*, and this isn't for users to download.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: google-play-bundle
+          path: build/android/*.aab
+          if-no-files-found: error
 
   # One runner builds both: macOS runners are the slowest to start
   darwin:

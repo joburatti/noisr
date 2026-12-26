@@ -8,7 +8,7 @@
 PRODUCT_NAME = noisr
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.joburatti.noisr
+PRODUCT_BUNDLE_IDENTIFIER = io.github.joburatti.noisr
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.joburatti. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 io.github.joburatti. All rights reserved.
