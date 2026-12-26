@@ -1,4 +1,4 @@
-package com.joburatti.noisr
+package io.github.joburatti.noisr
 
 import com.ryanheise.audioservice.AudioServiceActivity
 

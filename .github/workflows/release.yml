@@ -28,6 +28,9 @@ jobs:
   ci:
     needs: check-version
     uses: ./.github/workflows/ci.yml
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   publish:
     needs: ci
@@ -36,11 +39,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      # CI doesn't zip the packages, and an APK is a zip file itself, so leave
+      # them as they are
+      - uses: actions/download-artifact@v8
         with:
-          pattern: noisr-*
+          pattern: '*.{deb,flatpak,apk}'
           path: packages
           merge-multiple: true
+          skip-decompress: true
 
       - name: Publish the release
         env:

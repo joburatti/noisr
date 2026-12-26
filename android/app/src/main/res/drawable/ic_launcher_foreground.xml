@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bars of packaging/linux/io.github.joburatti.noisr.svg. The icon mask
+     leaves the middle 112 units, which is the size of the SVG's square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="168"
+    android:viewportHeight="168">
+    <path
+        android:pathData="M49,78v12M63,62v44M77,72v24M91,52v64M105,67v34M119,76v16"
+        android:strokeWidth="8"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="0"
+                android:endX="122"
+                android:endY="0">
+                <item android:offset="0" android:color="#ff8a80"/>
+                <item android:offset="0.5" android:color="#f8bbd0"/>
+                <item android:offset="1" android:color="#ffffff"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

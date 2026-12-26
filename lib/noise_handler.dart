@@ -34,6 +34,7 @@ class NoiseHandler extends BaseAudioHandler {
     androidNotificationChannelId: 'io.github.joburatti.noisr.channel.playback',
     // Also the player's name in the media controls on Linux
     androidNotificationChannelName: 'noisr',
+    androidNotificationIcon: 'drawable/ic_notification',
   );
 
   /// Creates the handler and connects it to the system's media controls.
