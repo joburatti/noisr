@@ -62,10 +62,10 @@ jobs:
       - name: Install the package
         run: sudo apt-get install -y --no-install-recommends ./build/linux/deb/*.deb
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: noisr-linux-deb
           path: build/linux/deb/*.deb
+          archive: false
           if-no-files-found: error
 
       - name: Package as a Flatpak
@@ -79,10 +79,10 @@ jobs:
             https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive ./build/linux/flatpak/*.flatpak
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: noisr-linux-flatpak
           path: build/linux/flatpak/*.flatpak
+          archive: false
           if-no-files-found: error
 
   android:
@@ -134,18 +134,18 @@ jobs:
       - name: Package
         run: packaging/android/package.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: noisr-android-apk
           path: build/android/*.apk
+          archive: false
           if-no-files-found: error
 
-      # For Google Play. The release workflow publishes the artifacts that are
-      # named noisr-*, and this isn't for users to download.
-      - uses: actions/upload-artifact@v4
+      # For Google Play. The release workflow leaves it out, since users can't
+      # install it.
+      - uses: actions/upload-artifact@v7
         with:
-          name: google-play-bundle
           path: build/android/*.aab
+          archive: false
           if-no-files-found: error
 
   # One runner builds both: macOS runners are the slowest to start

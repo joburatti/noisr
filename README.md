@@ -67,8 +67,8 @@ runs CI and publishes the packages as a GitHub release.
 Always raise the build number too. Android goes by it to tell which version is
 newer, and Google Play refuses one it already has.
 
-The app bundle for Google Play isn't in the release: it is the
-`google-play-bundle` artifact of the workflow run.
+The app bundle for Google Play isn't in the release: it is the `.aab` artifact
+of the workflow run.
 
 ### The Android signing key
 
