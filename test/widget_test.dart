@@ -6,8 +6,12 @@ import 'package:audio_service_platform_interface/audio_service_platform_interfac
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher_platform_interface/link.dart' show LinkDelegate;
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import 'package:noisr/about.dart';
 import 'package:noisr/main.dart';
 import 'package:noisr/noise_handler.dart';
 
@@ -84,6 +88,39 @@ class UnreachableControls extends AudioServicePlatform {
   @override
   Future<void> configure(ConfigureRequest request) =>
       throw StateError('No media controls');
+}
+
+// Stands in for the browser, and keeps the addresses it gets
+class FakeLauncher extends UrlLauncherPlatform with MockPlatformInterfaceMixin {
+  FakeLauncher({this.works = true});
+
+  final bool works;
+  final urls = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    urls.add(url);
+    return works;
+  }
+}
+
+// Opens the privacy policy from the home page
+Future<void> openPrivacyPolicy(
+  WidgetTester tester,
+  FakeLauncher launcher,
+) async {
+  final platform = UrlLauncherPlatform.instance;
+  UrlLauncherPlatform.instance = launcher;
+  addTearDown(() => UrlLauncherPlatform.instance = platform);
+
+  await startApp(tester);
+  await tester.tap(find.byTooltip('About noisr'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Privacy policy'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -190,5 +227,21 @@ void main() {
     await tester.runAsync(() => player.format);
     await player.play();
     expect(setPlayingCalls(calls), [true]);
+  });
+
+  testWidgets('Opens the privacy policy', (tester) async {
+    final launcher = FakeLauncher();
+    await openPrivacyPolicy(tester, launcher);
+
+    expect(launcher.urls, [privacyPolicy.toString()]);
+    expect(find.textContaining(privacyPolicy.toString()), findsNothing);
+  });
+
+  testWidgets('Shows the address of the privacy policy without a browser', (
+    tester,
+  ) async {
+    await openPrivacyPolicy(tester, FakeLauncher(works: false));
+
+    expect(find.textContaining(privacyPolicy.toString()), findsOneWidget);
   });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_debouncer/flutter_debouncer.dart';
 import 'package:flutter_pcm/flutter_pcm.dart';
+import 'package:noisr/about.dart';
 import 'package:noisr/noise_handler.dart';
 import 'package:provider/provider.dart';
 
@@ -107,6 +108,16 @@ class HomePage extends StatelessWidget {
     final state = context.watch<AppState>();
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.info_outline_rounded),
+            tooltip: 'About noisr',
+            onPressed: () => showAbout(context),
+          ),
+        ],
+      ),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
